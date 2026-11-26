@@ -1,4 +1,3 @@
-
 import asyncio
 
 from mcp import ClientSession, StdioServerParameters
@@ -24,6 +23,7 @@ server_params = StdioServerParameters(
 # --------------------------------------------------
 # 2. Dynamic Tool Selection
 # --------------------------------------------------
+
 
 def select_tool(tools):
     """Allow the user to select a tool dynamically."""
@@ -51,6 +51,7 @@ def select_tool(tools):
 # --------------------------------------------------
 # 3. Schema-Driven Argument Collection
 # --------------------------------------------------
+
 
 def collect_arguments(tool) -> dict:
     """Collect tool arguments dynamically using its input schema."""
@@ -87,9 +88,7 @@ def collect_arguments(tool) -> dict:
                     arguments[name] = value
 
                 else:
-                    raise NotImplementedError(
-                        f"Unsupported input type: {field_type}"
-                    )
+                    raise NotImplementedError(f"Unsupported input type: {field_type}")
 
                 break
 
@@ -102,6 +101,7 @@ def collect_arguments(tool) -> dict:
 # --------------------------------------------------
 # 4. MCP Tool Execution
 # --------------------------------------------------
+
 
 async def call_tool(
     session: ClientSession,
@@ -132,6 +132,7 @@ async def call_tool(
 # 5. MCP Client Connection and Interaction
 # --------------------------------------------------
 
+
 async def connect_to_server() -> None:
     """Connect to the MCP server and interact with its tools."""
 
@@ -145,7 +146,6 @@ async def connect_to_server() -> None:
             read_stream,
             write_stream,
         ) as session:
-
             # Initialize MCP session
             await session.initialize()
             print("MCP session initialized.")
@@ -167,7 +167,6 @@ async def connect_to_server() -> None:
 
             # Dynamic interaction loop
             while True:
-
                 # Select a tool
                 selected_tool = select_tool(tools)
 
@@ -182,9 +181,11 @@ async def connect_to_server() -> None:
                 )
 
                 # Ask whether to continue
-                continue_choice = input(
-                    "\nWould you like to execute another tool? (y/n): "
-                ).strip().lower()
+                continue_choice = (
+                    input("\nWould you like to execute another tool? (y/n): ")
+                    .strip()
+                    .lower()
+                )
 
                 if continue_choice != "y":
                     print("\nClosing MCP client session.")
@@ -194,6 +195,7 @@ async def connect_to_server() -> None:
 # --------------------------------------------------
 # 6. Application Entry Point
 # --------------------------------------------------
+
 
 async def main() -> None:
     """Application entry point."""

@@ -1,4 +1,3 @@
-
 import pytest
 
 from mcp_jsonrpc.messages import classify_message, validate_message

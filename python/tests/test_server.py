@@ -1,4 +1,3 @@
-
 import pytest
 from mcp.server.mcpserver.exceptions import UnexpectedToolError
 
@@ -24,10 +23,7 @@ async def test_tool_discovery():
 async def test_divide_input_schema():
     registered_tools = await mcp.list_tools()
 
-    divide_tool = next(
-        tool for tool in registered_tools
-        if tool.name == "divide"
-    )
+    divide_tool = next(tool for tool in registered_tools if tool.name == "divide")
 
     properties = divide_tool.input_schema["properties"]
 
@@ -55,4 +51,3 @@ async def test_divide_tool_call_with_decimals():
 async def test_divide_by_zero_raises_tool_error():
     with pytest.raises(UnexpectedToolError):
         await mcp.call_tool("divide", {"a": 10.0, "b": 0.0})
-

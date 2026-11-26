@@ -1,4 +1,3 @@
-
 import math
 from typing import Any, Literal
 
@@ -15,7 +14,6 @@ def classify_message(message: dict[str, Any]) -> MessageType:
         return "notification"
 
     return "response"
-
 
 
 def validate_message(message: object) -> bool:
@@ -63,7 +61,9 @@ def validate_message(message: object) -> bool:
         if not isinstance(error, dict):
             raise ValueError("Error must be an object")
 
-        if not isinstance(error.get("code"), int) or isinstance(error.get("code"), bool):
+        if not isinstance(error.get("code"), int) or isinstance(
+            error.get("code"), bool
+        ):
             raise ValueError("Error code must be an integer")
 
         if not isinstance(error.get("message"), str):

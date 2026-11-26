@@ -1,4 +1,3 @@
-
 import pytest
 
 from developer_utility import tools
