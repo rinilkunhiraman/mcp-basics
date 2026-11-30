@@ -60,3 +60,40 @@ def test_health_endpoint_does_not_require_authentication(client):
     response = client.get("/health")
     assert response.status_code == 200
     assert response.json() == {"status": "healthy"}
+
+
+@pytest.mark.parametrize("scheme", ["Bearer", "bearer", "BEARER", "bEaReR"])
+def test_bearer_scheme_is_case_insensitive(client, scheme):
+    response = client.get(
+        "/api/mcp",
+        headers={"Authorization": f"{scheme} test-secret"},
+    )
+
+    assert response.status_code == 200
+
+
+@pytest.mark.parametrize(
+    "authorization",
+    [
+        "",
+        "Basic test-secret",
+        "Bearer",
+        "Bearer ",
+        "Bearer wrong-secret",
+        "Bearer  test-secret",
+        "Bearer test-secret extra",
+    ],
+)
+def test_malformed_authorization_returns_401(client, authorization):
+    response = client.get(
+        "/api/mcp",
+        headers={"Authorization": authorization},
+    )
+
+    assert response.status_code == 401
+
+
+def test_trailing_slash_does_not_bypass_authentication(client):
+    response = client.get("/api/mcp/")
+
+    assert response.status_code == 401

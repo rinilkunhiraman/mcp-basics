@@ -34,9 +34,15 @@ class BearerTokenMiddleware:
         headers = dict(scope.get("headers", []))
         authorization = headers.get(b"authorization", b"").decode("latin-1")
 
-        expected_header = f"Bearer {self.expected_token}"
+        scheme, separator, token = authorization.partition(" ")
 
-        if not secrets.compare_digest(authorization, expected_header):
+        is_valid = (
+            separator == " "
+            and scheme.lower() == "bearer"
+            and secrets.compare_digest(token, self.expected_token)
+        )
+
+        if not is_valid:
             body = b'{"error":"Unauthorized"}'
 
             await send({
