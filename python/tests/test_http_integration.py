@@ -7,7 +7,10 @@ from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 from mcp.types import TextContent
 
-SERVER_URL = "http://127.0.0.1:9000/api/mcp"
+SERVER_URL = os.getenv(
+    "MCP_SERVER_URL",
+    "http://127.0.0.1:9000/api/mcp",
+)
 
 
 def get_text_content(content: list) -> str:
