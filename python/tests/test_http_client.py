@@ -5,7 +5,7 @@ from mcp.client.streamable_http import streamable_http_client
 
 
 async def main() -> None:
-    server_url = "http://127.0.0.1:8000/mcp"
+    server_url = "http://127.0.0.1:9000/api/mcp"
 
     async with (
         streamable_http_client(server_url) as (

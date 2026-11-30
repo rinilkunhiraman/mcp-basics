@@ -1,4 +1,6 @@
 from mcp.server import MCPServer
+from starlette.requests import Request
+from starlette.responses import JSONResponse
 
 from developer_utility import tools
 
@@ -34,3 +36,8 @@ def divide(a: float, b: float) -> float:
 def word_count(text: str) -> int:
     """Count the number of words in a text string."""
     return tools.word_count(text)
+
+@mcp.custom_route("/health", methods=["GET"])
+async def health_check(request: Request) -> JSONResponse:
+    """Return the health status of the MCP server."""
+    return JSONResponse({"status": "healthy"})
