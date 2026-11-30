@@ -1,29 +1,38 @@
+
 import asyncio
+import os
+import sys
 
-from mcp import ClientSession, StdioServerParameters
-from mcp.client.stdio import stdio_client
+import httpx2
+from mcp import ClientSession
+from mcp.client.streamable_http import streamable_http_client
+
 
 # --------------------------------------------------
-# 1. MCP Server Configuration
+# 1. Remote MCP Server Configuration
 # --------------------------------------------------
 
-server_params = StdioServerParameters(
-    command="uv",
-    args=[
-        "run",
-        "mcp",
-        "run",
-        "src/developer_utility/server.py:mcp",
-        "--transport",
-        "stdio",
-    ],
+SERVER_URL = os.getenv(
+    "MCP_SERVER_URL",
+    "https://developer-utility-mcp.onrender.com/api/mcp",
 )
+
+BEARER_TOKEN = os.getenv("MCP_BEARER_TOKEN")
+
+
+def validate_config() -> None:
+    """Validate the remote MCP client configuration."""
+
+    if not BEARER_TOKEN:
+        raise RuntimeError(
+            "MCP_BEARER_TOKEN is missing. "
+            "Configure it in your environment."
+        )
 
 
 # --------------------------------------------------
 # 2. Dynamic Tool Selection
 # --------------------------------------------------
-
 
 def select_tool(tools):
     """Allow the user to select a tool dynamically."""
@@ -51,7 +60,6 @@ def select_tool(tools):
 # --------------------------------------------------
 # 3. Schema-Driven Argument Collection
 # --------------------------------------------------
-
 
 def collect_arguments(tool) -> dict:
     """Collect tool arguments dynamically using its input schema."""
@@ -88,12 +96,15 @@ def collect_arguments(tool) -> dict:
                     arguments[name] = value
 
                 else:
-                    raise NotImplementedError(f"Unsupported input type: {field_type}")
+                    raise NotImplementedError(
+                        f"Unsupported input type: {field_type}"
+                    )
 
                 break
 
             except ValueError:
                 print(f"Please enter a valid {field_type}.")
+
 
     return arguments
 
@@ -101,7 +112,6 @@ def collect_arguments(tool) -> dict:
 # --------------------------------------------------
 # 4. MCP Tool Execution
 # --------------------------------------------------
-
 
 async def call_tool(
     session: ClientSession,
@@ -125,82 +135,109 @@ async def call_tool(
         return
 
     print(f"\nTool '{name}' executed successfully.")
-    print("Result:", result.structured_content)
+
+    if result.structured_content is not None:
+        print("Result:", result.structured_content)
+    else:
+        for content in result.content:
+            if content.type == "text":
+                print("Result:", content.text)
 
 
 # --------------------------------------------------
-# 5. MCP Client Connection and Interaction
+# 5. Remote MCP Connection
 # --------------------------------------------------
-
 
 async def connect_to_server() -> None:
-    """Connect to the MCP server and interact with its tools."""
+    """Connect to the remote MCP server and interact with its tools."""
 
-    async with stdio_client(server_params) as (
-        read_stream,
-        write_stream,
-    ):
-        print("STDIO connection established.")
+    validate_config()
 
-        async with ClientSession(
-            read_stream,
-            write_stream,
-        ) as session:
-            # Initialize MCP session
-            await session.initialize()
-            print("MCP session initialized.")
+    headers = {
+        "Authorization": f"Bearer {BEARER_TOKEN}"
+    }
 
-            # Discover available tools
-            tools_result = await session.list_tools()
-            tools = tools_result.tools
+    async with httpx2.AsyncClient(
+        headers=headers,
+        timeout=30.0,
+    ) as http_client:
 
-            print("\nDiscovered tools and their schemas:")
+        async with streamable_http_client(
+            SERVER_URL,
+            http_client=http_client,
+        ) as (read_stream, write_stream):
 
-            for tool in tools:
-                print(f"\nTool: {tool.name}")
-                print(f"Description: {tool.description}")
-                print(f"Input schema: {tool.input_schema}")
+            print(f"Connected to remote MCP endpoint: {SERVER_URL}")
 
-            if not tools:
-                print("\nNo tools are available on this server.")
-                return
+            async with ClientSession(
+                read_stream,
+                write_stream,
+            ) as session:
 
-            # Dynamic interaction loop
-            while True:
-                # Select a tool
-                selected_tool = select_tool(tools)
+                # Initialize MCP session
+                initialization = await session.initialize()
 
-                # Collect arguments based on its schema
-                arguments = collect_arguments(selected_tool)
-
-                # Execute the selected tool
-                await call_tool(
-                    session,
-                    selected_tool.name,
-                    arguments,
+                print("MCP session initialized.")
+                print(
+                    "Server:",
+                    initialization.server_info.name,
                 )
 
-                # Ask whether to continue
-                continue_choice = (
-                    input("\nWould you like to execute another tool? (y/n): ")
-                    .strip()
-                    .lower()
-                )
+                # Discover available tools
+                tools_result = await session.list_tools()
+                tools = tools_result.tools
 
-                if continue_choice != "y":
-                    print("\nClosing MCP client session.")
-                    break
+                print("\nDiscovered tools and their schemas:")
+
+                for tool in tools:
+                    print(f"\nTool: {tool.name}")
+                    print(f"Description: {tool.description}")
+                    print(f"Input schema: {tool.input_schema}")
+
+                if not tools:
+                    print("\nNo tools are available on this server.")
+                    return
+
+                # Dynamic interaction loop
+                while True:
+                    selected_tool = select_tool(tools)
+
+                    arguments = collect_arguments(selected_tool)
+
+                    await call_tool(
+                        session,
+                        selected_tool.name,
+                        arguments,
+                    )
+
+                    continue_choice = (
+                        input(
+                            "\nWould you like to execute another "
+                            "tool? (y/n): "
+                        )
+                        .strip()
+                        .lower()
+                    )
+
+                    if continue_choice != "y":
+                        print("\nClosing MCP client session.")
+                        break
 
 
 # --------------------------------------------------
 # 6. Application Entry Point
 # --------------------------------------------------
 
-
 async def main() -> None:
     """Application entry point."""
 
-    await connect_to_server()
+    try:
+        await connect_to_server()
+    except KeyboardInterrupt:
+        print("\nClient interrupted.")
+    except Exception as exc:
+        print(f"\nMCP client error: {exc}", file=sys.stderr)
+        raise
 
 
 if __name__ == "__main__":
