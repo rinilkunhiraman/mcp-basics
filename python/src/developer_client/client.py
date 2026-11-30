@@ -1,33 +1,21 @@
 
 import asyncio
-import os
 import sys
 
+import logging
 import httpx2
+
 from mcp import ClientSession
-from mcp.client.streamable_http import streamable_http_client
+from developer_client.config import MCPClientConfig
+from developer_client.connection import connect
 
-
-# --------------------------------------------------
-# 1. Remote MCP Server Configuration
-# --------------------------------------------------
-
-SERVER_URL = os.getenv(
-    "MCP_SERVER_URL",
-    "https://developer-utility-mcp.onrender.com/api/mcp",
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s | %(levelname)s | %(name)s | %(message)s",
+    datefmt="%Y-%m-%d %H:%M:%S",
 )
 
-BEARER_TOKEN = os.getenv("MCP_BEARER_TOKEN")
-
-
-def validate_config() -> None:
-    """Validate the remote MCP client configuration."""
-
-    if not BEARER_TOKEN:
-        raise RuntimeError(
-            "MCP_BEARER_TOKEN is missing. "
-            "Configure it in your environment."
-        )
+logger = logging.getLogger(__name__)
 
 
 # --------------------------------------------------
@@ -148,80 +136,84 @@ async def call_tool(
 # 5. Remote MCP Connection
 # --------------------------------------------------
 
+
+
 async def connect_to_server() -> None:
     """Connect to the remote MCP server and interact with its tools."""
 
-    validate_config()
+    # Load and validate configuration
+    config = MCPClientConfig.from_environment()
 
-    headers = {
-        "Authorization": f"Bearer {BEARER_TOKEN}"
-    }
+    logger.info(
+        "Connecting to MCP server: %s",
+        config.server_url,
+    )
 
-    async with httpx2.AsyncClient(
-        headers=headers,
-        timeout=30.0,
-    ) as http_client:
+    # Establish the remote MCP connection
+    async with connect(config) as session:
 
-        async with streamable_http_client(
-            SERVER_URL,
-            http_client=http_client,
-        ) as (read_stream, write_stream):
+        logger.info("MCP session initialized successfully.")
 
-            print(f"Connected to remote MCP endpoint: {SERVER_URL}")
+        # Discover available tools
+        tools_result = await session.list_tools()
+        tools = tools_result.tools
 
-            async with ClientSession(
-                read_stream,
-                write_stream,
-            ) as session:
+        logger.info(
+            "Discovered %d MCP tools.",
+            len(tools),
+        )
 
-                # Initialize MCP session
-                initialization = await session.initialize()
+        if not tools:
+            print("\nNo tools are available on this server.")
+            return
 
-                print("MCP session initialized.")
-                print(
-                    "Server:",
-                    initialization.server_info.name,
+        # Display available tools and their schemas
+        print("\nDiscovered tools and their schemas:")
+
+        for tool in tools:
+            print(f"\nTool: {tool.name}")
+            print(f"Description: {tool.description}")
+            print(f"Input schema: {tool.input_schema}")
+
+        # Dynamic interaction loop
+        while True:
+
+            # Select a tool
+            selected_tool = select_tool(tools)
+
+            # Collect arguments using the tool's input schema
+            arguments = collect_arguments(selected_tool)
+
+            # Execute the selected tool
+            logger.info(
+                "Executing MCP tool: %s",
+                selected_tool.name,
+            )
+
+            await call_tool(
+                session,
+                selected_tool.name,
+                arguments,
+            )
+
+            logger.info(
+                "Tool execution completed: %s",
+                selected_tool.name,
+            )
+
+            # Ask whether to continue
+            continue_choice = (
+                input(
+                    "\nWould you like to execute another "
+                    "tool? (y/n): "
                 )
+                .strip()
+                .lower()
+            )
 
-                # Discover available tools
-                tools_result = await session.list_tools()
-                tools = tools_result.tools
-
-                print("\nDiscovered tools and their schemas:")
-
-                for tool in tools:
-                    print(f"\nTool: {tool.name}")
-                    print(f"Description: {tool.description}")
-                    print(f"Input schema: {tool.input_schema}")
-
-                if not tools:
-                    print("\nNo tools are available on this server.")
-                    return
-
-                # Dynamic interaction loop
-                while True:
-                    selected_tool = select_tool(tools)
-
-                    arguments = collect_arguments(selected_tool)
-
-                    await call_tool(
-                        session,
-                        selected_tool.name,
-                        arguments,
-                    )
-
-                    continue_choice = (
-                        input(
-                            "\nWould you like to execute another "
-                            "tool? (y/n): "
-                        )
-                        .strip()
-                        .lower()
-                    )
-
-                    if continue_choice != "y":
-                        print("\nClosing MCP client session.")
-                        break
+            if continue_choice != "y":
+                logger.info("Closing MCP client session.")
+                break
 
 
 # --------------------------------------------------
@@ -233,10 +225,24 @@ async def main() -> None:
 
     try:
         await connect_to_server()
+
     except KeyboardInterrupt:
-        print("\nClient interrupted.")
-    except Exception as exc:
-        print(f"\nMCP client error: {exc}", file=sys.stderr)
+        logger.info("Client interrupted by user.")
+
+    except httpx2.TimeoutException:
+        logger.error("Connection to MCP server timed out.")
+
+    except httpx2.HTTPStatusError as exc:
+        logger.error(
+            "HTTP error: %s",
+            exc.response.status_code,
+        )
+
+    except httpx2.RequestError as exc:
+        logger.error("Network connection failed: %s", exc)
+
+    except Exception:
+        logger.exception("Unexpected MCP client error.")
         raise
 
 

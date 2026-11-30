@@ -4,6 +4,7 @@ name = "mcp-jsonrpc-lab"
 version = "0.1.0"
 requires-python = ">=3.13"
 dependencies = [
+    "httpx2>=2.16.2",
     "mcp[cli]>=2.3.0",
     "uvicorn>=0.54.0",
 ]
@@ -16,6 +17,10 @@ dev = [
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]
+addopts = "-m 'not integration'"
+markers = [
+    "integration: tests requiring a running MCP HTTP server and credentials",
+]
 
 [build-system]
 requires = ["hatchling"]

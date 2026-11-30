@@ -340,6 +340,7 @@ name = "mcp-jsonrpc-lab"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "httpx2" },
     { name = "mcp", extra = ["cli"] },
     { name = "uvicorn" },
 ]
@@ -352,6 +353,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "httpx2", specifier = ">=2.16.2" },
     { name = "mcp", extras = ["cli"], specifier = ">=2.3.0" },
     { name = "uvicorn", specifier = ">=0.54.0" },
 ]

@@ -7,6 +7,8 @@ from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 from mcp.types import TextContent
 
+pytestmark = pytest.mark.integration
+
 SERVER_URL = os.getenv(
     "MCP_SERVER_URL",
     "http://127.0.0.1:9000/api/mcp",
@@ -21,8 +23,10 @@ def get_text_content(content: list) -> str:
 
 def get_http_client() -> httpx2.AsyncClient:
     token = os.environ["MCP_BEARER_TOKEN"]
+
     return httpx2.AsyncClient(
-        headers={"Authorization": f"Bearer {token}"}
+        headers={"Authorization": f"Bearer {token}"},
+        timeout=120.0,
     )
 
 
