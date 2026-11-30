@@ -1,5 +1,9 @@
+
 import os
 
+import uvicorn
+
+from developer_utility.auth import BearerTokenMiddleware
 from developer_utility.server import mcp
 
 
@@ -12,15 +16,27 @@ def main() -> None:
 
     if transport == "streamable-http":
         host = os.getenv("MCP_HOST", "127.0.0.1")
-        port = int(os.getenv("MCP_PORT", "8000"))
+        port = int(os.getenv("PORT", os.getenv("MCP_PORT", "8000")))
         path = os.getenv("MCP_PATH", "/mcp")
 
-        mcp.run(
-            transport="streamable-http",
-            host=host,
-            port=port,
+        token = os.getenv("MCP_BEARER_TOKEN")
+        if not token:
+            raise RuntimeError(
+                "MCP_BEARER_TOKEN must be configured for HTTP transport."
+            )
+
+        app = mcp.streamable_http_app(
             streamable_http_path=path,
+            host=host,
         )
+
+        app = BearerTokenMiddleware(
+            app=app,
+            expected_token=token,
+            protected_path=path,
+        )
+
+        uvicorn.run(app, host=host, port=port)
         return
 
     raise ValueError(
