@@ -242,9 +242,12 @@ Run the container:
 ```bash
 docker run --rm \
   --env-file docker/.env \
-  -p 9000:9000 \
+  -e MCP_PORT=8000 \
+  -p 9000:8000 \
   developer-utility-mcp:latest
 ```
+
+The container listens on port `8000`, while the service is accessible on port `9000` on your host machine.
 
 Verify the health endpoint:
 
